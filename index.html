@@ -1,0 +1,70 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ganji 직원 현황</title>
+<style>
+body {
+  margin: 0;
+  background: #f4f6f8;
+  font-family: sans-serif;
+}
+header {
+  background: #1769e0;
+  color: white;
+  padding: 20px;
+  font-size: 26px;
+  font-weight: bold;
+  text-align: center;
+}
+main { padding: 16px; }
+h2 { font-size: 21px; }
+.card {
+  background: white;
+  padding: 18px;
+  border-radius: 14px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.name { font-size: 23px; font-weight: bold; }
+button {
+  border: 0;
+  border-radius: 10px;
+  padding: 14px 18px;
+  font-size: 18px;
+  color: white;
+  background: #16803c;
+}
+.busy { background: #d62828; }
+</style>
+</head>
+<body>
+<header>Ganji 직원 현황</header>
+<main>
+<h2>출근 직원 (2명)</h2>
+<div class="card">
+  <span class="name">영희</span>
+  <button onclick="change(this)">대기</button>
+</div>
+<div class="card">
+  <span class="name">민지</span>
+  <button onclick="change(this)">대기</button>
+</div>
+</main>
+<script>
+function change(btn) {
+  if (!confirm("직원 상태를 변경할까요?")) return;
+  const busy = btn.classList.toggle("busy");
+  const time = new Date().toLocaleTimeString("ko-KR", {
+    hour: "2-digit", minute: "2-digit",
+    hour12: false
+  });
+  btn.textContent = busy ? "업무중 " + time : "대기";
+}
+</script>
+</body>
+</html>
