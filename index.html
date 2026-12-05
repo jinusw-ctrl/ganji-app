@@ -1,70 +1,32 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ganji 직원 현황</title>
 <style>
-body {
-  margin: 0;
-  background: #f4f6f8;
-  font-family: sans-serif;
-}
-header {
-  background: #1769e0;
-  color: white;
-  padding: 20px;
-  font-size: 26px;
-  font-weight: bold;
-  text-align: center;
-}
-main { padding: 16px; }
-h2 { font-size: 21px; }
-.card {
-  background: white;
-  padding: 18px;
-  border-radius: 14px;
-  margin-bottom: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.name { font-size: 23px; font-weight: bold; }
-button {
-  border: 0;
-  border-radius: 10px;
-  padding: 14px 18px;
-  font-size: 18px;
-  color: white;
-  background: #16803c;
-}
-.busy { background: #d62828; }
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;font-family:system-ui,sans-serif;color:#18212b}header{background:#1769e0;color:#fff;padding:19px;text-align:center;font-size:25px;font-weight:700}main{max-width:650px;margin:auto;padding:16px}h2{font-size:21px}.card{background:white;padding:18px;border-radius:14px;margin:12px 0;display:flex;align-items:center;justify-content:space-between;gap:12px}.name{font-size:23px;font-weight:bold}button{border:0;border-radius:10px;padding:13px 16px;font-size:17px;color:white;background:#16803c;cursor:pointer}.busy{background:#d62828}input{width:100%;padding:14px;margin:6px 0;border:1px solid #c9d0d8;border-radius:9px;font-size:17px}.panel{background:white;padding:20px;border-radius:14px}#logout{background:#56616e;font-size:14px;padding:8px 12px}#message{color:#b42318;white-space:pre-wrap}#status{color:#546170;font-size:14px}#app{display:none}
 </style>
 </head>
 <body>
 <header>Ganji 직원 현황</header>
 <main>
-<h2>출근 직원 (2명)</h2>
-<div class="card">
-  <span class="name">영희</span>
-  <button onclick="change(this)">대기</button>
-</div>
-<div class="card">
-  <span class="name">민지</span>
-  <button onclick="change(this)">대기</button>
-</div>
+<section id="login" class="panel"><h2>관리자 로그인</h2><form id="loginForm"><input id="email" type="email" placeholder="이메일" autocomplete="username" required><input id="password" type="password" placeholder="비밀번호" autocomplete="current-password" required><button type="submit">로그인</button></form><p id="message" role="alert"></p></section>
+<section id="app"><div style="display:flex;align-items:center;justify-content:space-between"><h2 id="count">출근 직원</h2><button id="logout">로그아웃</button></div><p id="status">연결 중...</p><div id="employees"></div></section>
 </main>
-<script>
-function change(btn) {
-  if (!confirm("직원 상태를 변경할까요?")) return;
-  const busy = btn.classList.toggle("busy");
-  const time = new Date().toLocaleTimeString("ko-KR", {
-    hour: "2-digit", minute: "2-digit",
-    hour12: false
-  });
-  btn.textContent = busy ? "업무중 " + time : "대기";
-}
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+import {getFirestore,doc,onSnapshot,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+const firebaseConfig={apiKey:'AIzaSyAoLmijFWg5Y6GkGgAX0bNMQ4Ejtz6POHU',authDomain:'ganji-project.firebaseapp.com',projectId:'ganji-project',storageBucket:'ganji-project.firebasestorage.app',messagingSenderId:'735561326360',appId:'1:735561326360:web:0af5563983b4af4b94486d',measurementId:'G-YT8TGHB51L'};
+const firebaseApp=initializeApp(firebaseConfig),auth=getAuth(firebaseApp),db=getFirestore(firebaseApp);
+const $=id=>document.getElementById(id);
+const staff=[{id:'younghee',name:'영희'},{id:'minji',name:'민지'}];
+let unsubscribe=null,updating=new Set();
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('message').textContent='로그인 중...';try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('password').value);$('password').value='';$('message').textContent='';}catch(err){$('message').textContent='로그인에 실패했어. 이메일과 비밀번호를 확인해 줘. ('+err.code+')';}});
+$('logout').addEventListener('click',()=>signOut(auth));
+function render(data){const box=$('employees');box.replaceChildren();$('count').textContent='출근 직원 ('+staff.length+'명)';for(const person of staff){const entry=data[person.id]||{},busy=entry.status==='busy';const card=document.createElement('div');card.className='card';const name=document.createElement('span');name.className='name';name.textContent=person.name;const button=document.createElement('button');button.className=busy?'busy':'';button.textContent=busy?'업무중 '+(entry.startedAtText||''):'대기';button.disabled=updating.has(person.id);button.addEventListener('click',()=>changeStatus(person,entry));card.append(name,button);box.append(card);}}
+let currentData={};
+async function changeStatus(person,entry){if(updating.has(person.id))return;const busy=entry.status==='busy';if(!confirm(person.name+' 직원을 '+(busy?'대기':'업무중')+' 상태로 변경할까요?'))return;updating.add(person.id);render(currentData);try{await runTransaction(db,async tx=>{const ref=doc(db,'ganji','staff');const snap=await tx.get(ref);const all=snap.exists()?snap.data():{};const old=all[person.id]||{};const nextBusy=old.status!=='busy';const time=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Seoul'});tx.set(ref,{[person.id]:{status:nextBusy?'busy':'waiting',startedAtText:nextBusy?time:null,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid}},{merge:true});});}catch(err){alert('상태 변경 실패: '+err.message);}finally{updating.delete(person.id);render(currentData);}}
+onAuthStateChanged(auth,user=>{if(unsubscribe){unsubscribe();unsubscribe=null;}$('login').style.display=user?'none':'block';$('app').style.display=user?'block':'none';if(!user)return;$('status').textContent='실시간 연결 중...';unsubscribe=onSnapshot(doc(db,'ganji','staff'),snap=>{currentData=snap.exists()?snap.data():{};render(currentData);$('status').textContent='실시간 연결됨';},err=>{$('status').textContent='데이터 접근 오류: '+err.message;});});
 </script>
-</body>
-</html>
+</body></html>
